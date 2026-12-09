@@ -1,0 +1,8 @@
+'use strict';
+const $=id=>document.getElementById(id);
+async function api(url,method='GET',data){const res=await fetch(url,{method,headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const json=await res.json();if(!res.ok)throw new Error(`${res.status}: ${json.error||'Request failed'}`);return json;}
+async function load(){try{const tasks=await api('/api/tasks');$('tasks').replaceChildren();if(!tasks.length){const li=document.createElement('li');li.textContent='No tasks yet.';$('tasks').append(li);}for(const t of tasks){const li=document.createElement('li');const span=document.createElement('span');span.textContent=t.title;if(t.done)span.className='done';const toggle=document.createElement('button');toggle.textContent=t.done?'Undo':'Complete';toggle.onclick=()=>act(()=>api('/api/tasks/'+t.id,'PATCH',{done:!t.done}));const del=document.createElement('button');del.textContent='Delete';del.className='danger';del.onclick=()=>act(()=>api('/api/tasks/'+t.id,'DELETE'));li.append(span,toggle,del);$('tasks').append(li);}}catch(e){$('message').textContent=e.message;}}
+async function act(fn){try{await fn();$('message').textContent='Saved';await load();}catch(e){$('message').textContent=e.message;}}
+$('add').onsubmit=async e=>{e.preventDefault();await act(async()=>{await api('/api/tasks','POST',{title:$('title').value});$('title').value='';});};
+$('error').onclick=async()=>{const button=$('error');button.disabled=true;try{await api('/api/demo/error','POST');$('result').textContent='Unexpected success';}catch(e){$('result').textContent=e.message;}finally{button.disabled=false;}};
+api('/health').then(()=>$('health').textContent='Service healthy').catch(()=>$('health').textContent='Service unavailable');load();

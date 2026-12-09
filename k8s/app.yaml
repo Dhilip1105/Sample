@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nexus-sample-app
+  labels:
+    app: nexus-sample-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nexus-sample-app
+  template:
+    metadata:
+      labels:
+        app: nexus-sample-app
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3000"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: nexus-sample-app
+          image: nexus-sample-app:local
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: ENABLE_DEMO_ERRORS
+              value: "true"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nexus-sample-app
+  labels:
+    app: nexus-sample-app
+spec:
+  type: ClusterIP
+  selector:
+    app: nexus-sample-app
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
